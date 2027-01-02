@@ -32,6 +32,7 @@ for (const [w, h] of [[1280, 800], [390, 700]]) {
   assert.equal(await p.locator('.daily .choice:not([disabled])').count(), 0, `${at}: one try`);
   await open('#home'); await p.waitForSelector('.streakw a[href="#daily"]');
   assert.match(await p.innerText('main'), /Daily ICDC\s+Done/, at);
+  await open('#daily'); await p.click('#dailymore'); await p.waitForSelector('.study #howsure'); assert.match(await p.innerText('.qhead'), /1 of 20/, at); await open('#home'); await p.waitForSelector('.streakw');
   assert.equal(await p.locator('.streakw').first().innerText(), studied, `${at}: the daily answer leaves the study streak alone`);
 
   await open('#flashcards'); await p.click('#deal'); await report('flashcards');

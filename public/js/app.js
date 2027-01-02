@@ -1022,7 +1022,7 @@ function viewSummary(s) {
     <h1>${sc.answered ? `${sc.correct} of ${sc.answered} right` : sc.out ? 'Set finished' : 'No answers recorded'}</h1>
     ${sc.out ? `<p class="muted">${leftOut(sc.out)}</p>` : ''}
     ${early && !s.endless && unanswered ? `<p class="muted">You ended early, so ${many(unanswered, 'question')} went unanswered.</p>` : ''}
-    ${later.size ? `<p class="muted">${later.size} you missed came back later in the set, and you got ${later.size === 1 ? (fixed ? 'it' : "it wrong again") : `${fixed} of them`}${later.size === 1 && !fixed ? '' : ' right'}. The score counts first tries.</p>` : ''}
+    ${later.size ? `<p class="muted">${later.size} you missed came back later in the set, and you got ${later.size === 1 ? (fixed ? 'it right' : 'it wrong again') : fixed ? `${fixed} of them right` : 'none of them right yet'}. The score counts first tries.</p>` : ''}
     ${times.length > 4 && each > 1 ? `<p class="muted">You usually took about ${many(each, 'second')} a question.</p>` : ''}
     ${t?.goal ? `<p class="lead">${t.left ? `Today: ${t.done} of ${t.goal}` : `Today's ${t.goal} are done.`}</p>` : ''}
     <p class="row">${go ? '<button class="btn primary" id="nextset">Keep Going</button>' : ''}${missed.length ? `<button class="btn${first}" data-start="missed" data-n="20">Retry Missed Questions</button>` : ''}${early ? `<button class="btn${missed.length ? '' : first}" id="more">${go ? 'Reopen this set' : 'Keep Going'}</button>` : ''}${again ? `<button class="btn${missed.length ? '' : first}" id="again">Same Mix Again</button>` : ''}<button class="btn" id="new">New Mix</button><a class="btn ${missed.length || early || again || go ? '' : 'primary'}" href="#home" id="home">Done</a></p>
@@ -1587,7 +1587,7 @@ async function viewTutoring() {
     <p class="row"><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Pick a Time</a></p>
     <p class="muted small">Booking opens on another site. If you're under 18, ask a parent or your advisor first. Nothing from GetGlass is sent there.</p>`);
 }
-const DAILY = makeDaily({ main, esc, many, flame, tier, questions, log: () => S.meta.settings.daily, save: daily => { S.meta.settings.daily = daily; editMeta('settings', { daily }); } });
+const DAILY = makeDaily({ more: () => startTwenty(), main, esc, many, flame, tier, questions, log: () => S.meta.settings.daily, save: daily => { S.meta.settings.daily = daily; editMeta('settings', { daily }); } });
 const report = (qid, stem) => openReport({ api, toast, qid, stem });
 const TESTS = makeTests({
   report,
