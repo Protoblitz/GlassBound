@@ -86,6 +86,7 @@ create index if not exists chapter_members_chapter on chapter_members(chapter);
 alter table members add column if not exists public boolean not null default false;
 alter table members add column if not exists card jsonb;
 alter table chapter_members add column if not exists board boolean not null default false;
+alter table chapter_members add column if not exists daily_board boolean not null default false; -- its own yes
 alter table chapters add column if not exists task jsonb;
 alter table challenges add column if not exists invited text references members(email) on delete set null;
 create table if not exists reports (

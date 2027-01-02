@@ -32,6 +32,8 @@ import { EVENTS } from './events.js';
 import { openReport, REPORT_BTN, FEEDBACK, bindFeedback } from './report.js';
 import { makeDaily, dailyStreak, answeredToday } from './daily.js';
 import { shareScore } from './scorecard.js';
+import { makeReadiness } from './readiness.js';
+import { makeSpeed } from './speed.js';
 import { makeSkills } from './skills.js';
 import { joinCode, makeChapter } from './chapter.js';
 import { makeRoleplay } from './roleplay.js';
@@ -496,7 +498,7 @@ function toast(msg, bad) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
-const ROUTES = { sample: viewSample, home: viewToday, daily: () => DAILY.view(), history: () => HISTORY.view(), pairs: () => PAIRS_PAGE.view(), people: () => SOCIAL.view(), reports: () => SOCIAL.reports(), plan: () => PLANNER.view(), practice: viewPractice, 'mock-tests': () => TESTS.view(), questions: viewBank, progress: viewProgress, mistakes: () => MISTAKES.view(), topics: () => TOPIC_MAP.view(), flashcards: () => SKILLS.view(), roleplay: () => ROLEPLAY.view(), chapter: () => CHAPTER.view(), tutoring: viewTutoring, cards: () => CARDS.view(), challenge: () => CHALLENGE.view(), profile: viewData, members: () => S.me.admin ? viewPeople(toast) : viewToday() };
+const ROUTES = { sample: viewSample, speed: () => SPEED.view(), readiness: () => READY.view(), home: viewToday, daily: () => DAILY.view(), history: () => HISTORY.view(), pairs: () => PAIRS_PAGE.view(), people: () => SOCIAL.view(), reports: () => SOCIAL.reports(), plan: () => PLANNER.view(), practice: viewPractice, 'mock-tests': () => TESTS.view(), questions: viewBank, progress: viewProgress, mistakes: () => MISTAKES.view(), topics: () => TOPIC_MAP.view(), flashcards: () => SKILLS.view(), roleplay: () => ROLEPLAY.view(), chapter: () => CHAPTER.view(), tutoring: viewTutoring, cards: () => CARDS.view(), challenge: () => CHALLENGE.view(), profile: viewData, members: () => S.me.admin ? viewPeople(toast) : viewToday() };
 // Names the pages had before. Old bookmarks and shared links still open the right one.
 const RENAMED = { today: 'home', test: 'mock-tests', skills: 'flashcards', bank: 'questions', who: 'people', data: 'profile' };
 function route() {
@@ -509,7 +511,7 @@ function route() {
   if (name !== 'home') BOARD.stop();
   if (S.me.guest && name === 'signin') return location.reload(); // signing in starts from a fresh page
   const fn = S.me.guest && NEEDS_ACCOUNT.includes(name) ? GUESTS.wall : ROUTES[name] || viewToday;
-  const tab = { reports: 'profile', pairs: 'flashcards', members: 'profile', tutoring: 'profile', topics: 'questions', cards: 'flashcards', challenge: 'mock-tests' }[name] || (ROUTES[name] ? name : 'home');
+  const tab = { reports: 'profile', pairs: 'flashcards', members: 'profile', tutoring: 'profile', topics: 'questions', cards: 'flashcards', challenge: 'mock-tests', speed: 'home', readiness: 'progress' }[name] || (ROUTES[name] ? name : 'home');
   document.querySelectorAll('#sections a, #gear').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + tab ? 'page' : 'false'));
   placeInShell(name, tab);
   document.body.classList.remove('studying');
@@ -524,7 +526,7 @@ function route() {
   main.focus({ preventScroll: true });
 }
 // The phone bar names the section, and pages inside a section say where they sit.
-const CRUMBS = { sample: ['practice', 'Practice', 'Sample Question'], reports: ['profile', 'Profile', 'Reports'], daily: ['home', 'Home', 'Daily Question'], pairs: ['flashcards', 'Flashcards', 'Confusing Pairs'], cards: ['flashcards', 'Flashcards', 'Key Terms'], challenge: ['mock-tests', 'Mock Tests', 'Challenge a friend'], topics: ['questions', 'Questions', 'Topic Map'], members: ['profile', 'Profile', 'Members'], tutoring: ['profile', 'Profile', 'Tutoring'] };
+const CRUMBS = { speed: ['home', 'Home', 'Speed Round'], readiness: ['progress', 'Progress', 'Ready for ICDC?'], sample: ['practice', 'Practice', 'Sample Question'], reports: ['profile', 'Profile', 'Reports'], daily: ['home', 'Home', 'Daily Question'], pairs: ['flashcards', 'Flashcards', 'Confusing Pairs'], cards: ['flashcards', 'Flashcards', 'Key Terms'], challenge: ['mock-tests', 'Mock Tests', 'Challenge a friend'], topics: ['questions', 'Questions', 'Topic Map'], members: ['profile', 'Profile', 'Members'], tutoring: ['profile', 'Profile', 'Tutoring'] };
 function placeInShell(name, tab) {
   $('#where').textContent = tab === 'profile' ? 'Profile' : $(`#sections a[href="#${tab}"]`)?.textContent.trim() || 'GetGlass';
   const c = CRUMBS[name], el = $('#crumbs');
@@ -619,7 +621,7 @@ function viewToday() {
 
   const pick = !p.choice && !p.coming && days > 0 && !set;
   let title, line = '', go = 'Practice', bar = null;
-  const daily = t?.goal || ANY_DAY, run = streak(sessions(), goalFor(p), new Date(), !!S.meta.settings.freeze);
+  const daily = t?.goal || ANY_DAY, run = streak(sessions(), goalFor(p), new Date());
   const level1 = share;
   if (pick) title = 'Pick Your Plan';
   else if (p.coming && days > 0) { title = `Starts ${PLANNER.dayName(p.coming.day)}`; line = p.coming.goal ? `${p.coming.goal} questions that day` : ''; go = 'Practice Anyway'; }
@@ -663,7 +665,7 @@ function viewToday() {
     glass: glass(level1),
     sets: !pick && list ? `<h2>Pick Up Where You Left Off</h2><ul class="list">${list}</ul>` : '',
     ...homeCards(),
-    streak: streaks(run.days, t),
+    streak: streaks(run.days, t, run.freezes),
     countdown: COMPETITION.noDate || days <= 0 ? '' : big('Countdown', many(days, 'day'), `until ${COMPETITION.level}`),
     ...graphs(h, exam),
   };
@@ -680,17 +682,18 @@ function viewToday() {
   bindStart();
 }
 // Both streaks in one card: showing up to study, and the daily ICDC question, which counts on its own.
-function streaks(days, t) {
+function streaks(days, t, freezes) {
+  const held = freezes ? ` · ${many(freezes, 'freeze')}` : '';
   const log = S.meta.settings.daily, done = answeredToday(log);
   const row = (n, name, note) => `<div class="streakw f-${tier(n).key}">${flame(n, 'huge')}<p><b>${name}</b><small>${note}</small></p><b class="big" aria-label="${many(n, 'day')}">${n}</b></div>`;
-  return `<h2 class="two">Streaks</h2>${row(days, 'Study', t?.goal ? `${Math.min(t.done, t.goal)} of ${t.goal}` : many(days, 'day'))}${row(dailyStreak(log), 'Daily ICDC', `<a href="#daily">${done ? 'Done. See it' : 'Answer today\'s'}</a>`)}`;
+  return `<h2 class="two">Streaks</h2>${row(days, 'Study', (t?.goal ? `${Math.min(t.done, t.goal)} of ${t.goal}` : many(days, 'day')) + held)}${row(dailyStreak(log), 'Daily ICDC', `<a href="#daily">${done ? 'Done. See it' : 'Answer today\'s'}</a>`)}`;
 }
 // The cards under today, in the order and choice made on the profile.
 const weakTopics = () => iaStats(scored(), sessions(), level()).rows.filter(r => r.items && r.bankScorable).sort((a, b) => (a.firstN ? a.firstK / a.firstN : 1) - (b.firstN ? b.firstK / b.firstN : 1) || b.items - a.items).slice(0, 3).map(r => r.ia);
 function homeCards() {
   const w = recap(sessions()), why = whyCounts(sessions()), p = predicted(iaStats(scored(), sessions(), level()).rows);
   return {
-    quick: '<h2>Quick Study</h2><p class="row"><button class="btn small" id="drill">Drill My Weak Topics</button><button class="btn small" id="quick">I Have 5 Minutes</button><a class="btn small" href="#pairs">Confusing Pairs</a></p>',
+    quick: '<h2>Quick Study</h2><p class="row"><button class="btn small" id="drill">Drill My Weak Topics</button><button class="btn small" id="quick">I Have 5 Minutes</button><a class="btn small" href="#pairs">Confusing Pairs</a><a class="btn small" href="#speed">Speed Round</a><a class="btn small" href="#readiness">Ready for ICDC?</a></p>',
     week: w.now.n || w.before.n ? `<h2>This Week</h2><p>${many(w.now.n, 'answer')}${w.now.right === null ? '' : `, ${w.now.right}% right`}. <span class="muted">The week before: ${w.before.n}${w.before.right === null ? '' : `, ${w.before.right}% right`}.</span></p>${why.length ? `<p class="muted small">Why you miss: ${why.map(([k, n]) => `${WHY[k]} ${n}`).join(', ')}.</p>` : ''}` : '',
     score: p ? `<h2>Predicted Score</h2><p><b class="big">${p.score}</b> out of 100</p><p class="muted small">Likely ${p.low} to ${p.high}. An estimate, not an official score.</p>` : '<h2>Predicted Score</h2><p class="muted">Shows after 30 first tries.</p>',
   };
@@ -1451,7 +1454,7 @@ function viewProgress() {
       ${repeat.length ? `<div><b>${pct(right(repeat), repeat.length)}</b><span>right when it came back</span></div>` : ''}
     </div>
     ${questions().some(q => scorable(q) && !officialKey(q)) ? `<label class="chk"><input type="checkbox" id="official" ${officialOnly() ? 'checked' : ''}> Count only questions with an official answer key, here and on Home</label>` : ''}
-    ${(l => l && `<ul class="list go1">${l}</ul>`)(TOPIC_MAP.link() + SKILLS.link() + MISTAKES.link() + CARDS.link())}
+    ${(l => l && `<ul class="list go1">${l}</ul>`)('<li><a href="#readiness"><b>Ready for ICDC?</b><span>Score by topic</span></a></li>' + TOPIC_MAP.link() + SKILLS.link() + MISTAKES.link() + CARDS.link())}
     <div class="ev cols"><div>${side([
     ['Study Days', '', '<div id="cal"></div>'],
     tests.length && testScores(tests),
@@ -1587,7 +1590,9 @@ async function viewTutoring() {
     <p class="row"><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Pick a Time</a></p>
     <p class="muted small">Booking opens on another site. If you're under 18, ask a parent or your advisor first. Nothing from GetGlass is sent there.</p>`);
 }
-const DAILY = makeDaily({ more: () => startTwenty(), main, esc, many, flame, tier, questions, log: () => S.meta.settings.daily, save: daily => { S.meta.settings.daily = daily; editMeta('settings', { daily }); } });
+const DAILY = makeDaily({ board: slot => CHAPTER.dailyBoard(slot), more: () => startTwenty(), main, esc, many, flame, tier, questions, log: () => S.meta.settings.daily, save: daily => { S.meta.settings.daily = daily; editMeta('settings', { daily }); } });
+const READY = makeReadiness({ main, esc, rows: () => iaStats(questions(), sessions(), 'ICDC').rows, drill: ia => startSession({ mode: 'adaptive', n: 10, ia: [ia] }) });
+const SPEED = makeSpeed({ main, esc, pool: () => questions().filter(scorable), best: () => S.meta.settings.speed, save: speed => { S.meta.settings.speed = speed; editMeta('settings', { speed }); } });
 const report = (qid, stem) => openReport({ api, toast, qid, stem });
 const TESTS = makeTests({
   report,
@@ -1602,7 +1607,7 @@ const HISTORY = makeHistory({ S, main, esc, many, confirmInline, isTest, scoreOf
   open: s => { if (!s.endedAt) return resumeSet(s.id); leaveSet(); S.practice = { session: s, showSummary: true }; location.hash = '#practice'; },
   drop: async id => { if (S.practice?.session.id === id) S.practice = null; try { await S.store.del('sessions', id); S.sessions.delete(id); } catch (e) { toast('Not deleted: ' + (e.message || e.code), true); } } });
 const SOCIAL = makeSocial({ S, $, main, esc, toast, challenge: u => { CHALLENGE.to(u); location.hash = '#challenge'; }, card: () => {
-  const set = S.meta.settings, learned = homeStats(scored(), sessions()).learned, run = streak(sessions(), goalFor(note().p), new Date(), !!set.freeze).days, answered = sessions().flatMap(s => s.items || []).filter(i => i.choice).length;
+  const set = S.meta.settings, learned = homeStats(scored(), sessions()).learned, run = streak(sessions(), goalFor(note().p), new Date()).days, answered = sessions().flatMap(s => s.items || []).filter(i => i.choice).length;
   return { name: set.nick || '', bio: set.bio || '', event: set.event || '', photo: set.photo || '', streak: run, answered, badges: [run >= 7 && '7 day streak', run >= 30 && '30 day streak', answered >= 100 && '100 answered', answered >= 1000 && '1,000 answered', learned >= 500 && '500 learned'].filter(Boolean) };
 } });
 // Everything the achievements are worked out from.
@@ -1614,7 +1619,10 @@ function awardStats() {
 }
 const PROFILE = makeProfile({ awards: awardStats, strengths: () => iaStats(scored(), sessions(), level()).rows.filter(r => r.firstN >= 5).map(r => ({ ia: r.ia, k: r.firstK, n: r.firstN })).sort((a, b) => b.k / b.n - a.k / a.n).slice(0, 3), api, S, $, esc, goal: GOAL, editMeta, toast, sessions, learned: () => homeStats(scored(), sessions()).learned });
 const SKILLS = makeSkills({ report, S, $, main, esc, many, questions, editMeta, tabs: on => TESTS.tabs(on) });
-const CHAPTER = makeChapter({ practice: ia => startSession({ mode: 'adaptive', n: 20, ia: [ia] }), topics: () => [...new Set(questions().filter(scorable).map(q => q.ia).filter(Boolean))].sort(), S, $, main, esc, many, toast, confirmInline, editMeta, scored, sessions, stats: () => iaStats(scored(), sessions(), level()), tests: () => TESTS.scores() });
+const CHAPTER = makeChapter({ daily: () => {
+  const day = localISO(), done = S.meta.settings.daily?.[day], q = done && questions().find(x => x.fp === done.q);
+  return done ? { day, right: done.c === q?.answer, streak: dailyStreak(S.meta.settings.daily) } : null;
+}, practice: ia => startSession({ mode: 'adaptive', n: 20, ia: [ia] }), topics: () => [...new Set(questions().filter(scorable).map(q => q.ia).filter(Boolean))].sort(), S, $, main, esc, many, toast, confirmInline, editMeta, scored, sessions, stats: () => iaStats(scored(), sessions(), level()), tests: () => TESTS.scores() });
 const ROLEPLAY = makeRoleplay({ S, $, main, esc, many, toast, confirmInline, saveMeta, fmtDate, letter, tabs: on => TESTS.tabs(on), sent: () => CHAPTER.send() });
 const MISTAKES = makeMistakes({ S, $, main, esc, many, questions, scored, sessions, startSession, noArea: NO_AREA });
 const TOPIC_MAP = makeTopics({ S, $, main, esc, many, scored, sessions, startSession, level, LEVEL_NAME });

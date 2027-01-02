@@ -25,10 +25,13 @@ test('indicators, weakest first, first try only', () => {
   const s = [{ items: [{ qid: 'a', choice: 'A', correct: true, at: 1 }, { qid: 'b', choice: 'A', correct: false, at: 2 }, { qid: 'b', choice: 'B', correct: true, at: 3 }] }];
   assert.deepEqual(piRows(qs, s, t => t).map(r => [r.name, r.right, r.n]), [['Two', 0, 1], ['One', 1, 1]]);
 });
-test('a streak freeze covers one missed day a week, not two in a row', () => {
-  assert.equal(streak([set(1, 5), set(3, 5), set(4, 5)], 5, now).days, 1);
-  assert.equal(streak([set(1, 5), set(3, 5), set(4, 5)], 5, now, true).days, 3);
-  assert.equal(streak([set(1, 5), set(4, 5)], 5, now, true).days, 1);
+test('a streak freeze is earned every 50 questions and covers a missed day', () => {
+  assert.equal(streak([set(1, 5), set(3, 5), set(4, 5)], 5, now).days, 1, 'under 50 answered, nothing to use');
+  const covered = streak([set(1, 5), set(3, 5), set(4, 50)], 5, now);
+  assert.deepEqual([covered.days, covered.freezes], [3, 0]);
+  const tooLong = streak([set(1, 5), set(4, 50)], 5, now);
+  assert.deepEqual([tooLong.days, tooLong.freezes], [1, 1], 'two missed days and one freeze: nothing is spent');
+  assert.equal(streak([set(1, 400)], 5, now).freezes, 3, 'three held at most');
 });
 test('the reminder repeats daily at the chosen time', () => { const s = ics('07:05', 'https://x.test/', now); assert.match(s, /DTSTART:20260310T070500/); assert.match(s, /RRULE:FREQ=DAILY/); });
 test('every pair has two different terms and meanings', () => { for (const p of PAIRS) assert.equal(new Set(p).size, 4); });
