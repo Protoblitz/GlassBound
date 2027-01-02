@@ -654,7 +654,7 @@ function viewToday() {
         ${bar === null ? '' : `<div><dt>${ICON.today}Today</dt><dd class="with"><span class="goal" role="progressbar" aria-label="Today" aria-valuemin="0" aria-valuemax="${t.goal}" aria-valuenow="${Math.min(t.done, t.goal)}"><i style="width:${bar * 100}%"></i></span>${Math.round(bar * 100)}%</dd></div>`}
       </dl>`;
   const today = `<div class="now"><h1>${title}</h1>${facts}
-      ${pick ? `<p class="sub">How much do you want to cover before ${COMPETITION.level}? You can change it any time.</p><div class="opts">${PLANNER.options(p, ALL_DAYS)}</div><p class="skip"><button class="link" id="go">Not Now, Just Practice</button></p>`
+      ${pick ? `<p class="skip"><button class="btn primary" id="go">Just Practice</button></p><p class="sub">Or make a plan: how much do you want to cover before ${COMPETITION.level}? You can change it any time.</p><div class="opts">${PLANNER.options(p, ALL_DAYS)}</div>`
         : `<div class="step1"><button class="btn primary" id="go">${go}</button>${line ? `<span>${line}</span>` : ''}</div>${PLANNER.missedLine(p)}`}</div>`;
   const big = (title, figure, note) => `<h2>${title}</h2><p><b class="big">${figure}</b></p><p class="muted small">${note}</p>`;
   const parts = {
