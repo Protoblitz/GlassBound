@@ -16,7 +16,8 @@ const loadGoogle = () => google ||= new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 
-// Before signing in there are two pages: the homepage, and #signin behind its button. #try opens the samples as a guest.
+// Before signing in there are two pages: the homepage, and #signin behind its button. As a guest, #try just opens the site
+// and #start also begins a set of 20 once the first-visit walkthrough is done.
 const logo = () => $('.brand .logo').outerHTML;
 
 // Guests study everything; an account adds syncing and other people.
@@ -54,7 +55,7 @@ function homePage() {
       <div class="acct"><a class="btn soft" href="#signin">Log In</a><a class="btn dark" href="#signin">Sign Up</a></div></div>
     <section class="hero"><h1>See where you stand in <span>20 questions.</span></h1>
       <p class="sub">Start with 20 DECA practice questions and see why each answer is right or wrong.</p>
-      <p class="try"><a class="btn dark" href="#signin">Start the 20 Questions</a></p><p class="fine">No sign-up needed. Guests get every question.</p>
+      <p class="try"><a class="btn dark" href="#start">Start the 20 Questions</a></p><p class="fine">No sign-up needed. Guests get every question.</p>
       <div class="peek" role="img" aria-label="An example question and the explanation of its answer">
         <div class="shot"><p class="tag">Promotion</p><p>A bakery gives a free cookie to anyone who buys a coffee this weekend. What kind of promotion is this?</p>
           <ul><li class="on"><i>A</i>Sales promotion</li><li><i>B</i>Publicity</li><li><i>C</i>Institutional advertising</li><li><i>D</i>Personal selling</li></ul></div>
@@ -76,7 +77,10 @@ export function askSignIn() {
   return new Promise(res => {
     const draw = () => {
       const home = location.hash !== '#signin' && !linkCode() && !joinCode();
-      if (location.hash === '#try' && !linkCode() && !joinCode()) setGuest(true);
+      if (['#try', '#start'].includes(location.hash) && !linkCode() && !joinCode()) {
+        setGuest(true);
+        if (location.hash === '#start') localStorage.setItem('study-start', '1'); // kept through a reload mid-walkthrough
+      }
       if (home && isGuest()) { // also the way back from the sign-in page
         removeEventListener('hashchange', draw); document.body.classList.remove('signed-out', 'home');
         history.replaceState(null, '', '#home'); return res(GUEST);

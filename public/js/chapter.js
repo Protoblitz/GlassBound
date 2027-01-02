@@ -1,10 +1,12 @@
 // Chapters (#chapter): an advisor makes one and shares its link, students ask to join, and the advisor lets them in. The advisor then sees a
 // summary of each person's practice. It is worked out in the student's own browser and sent by send(); answers and emails never are.
 import { api } from './store.js';
-import { COMPETITION, historyHere } from './model.js';
+import { COMPETITION, historyHere, localISO } from './model.js';
 
 const WEEK = 7 * 864e5;
 export const joinCode = () => { const c = new URLSearchParams(location.search).get('j') || ''; return /^[A-Za-z0-9_-]{12}$/.test(c) ? c : ''; };
+// Who has answered today, right answers first, then the longer streak.
+export const todays = (rows, day) => (rows || []).filter(r => r.daily?.day === day).sort((a, b) => b.daily.right - a.daily.right || b.daily.streak - a.daily.streak || a.name.localeCompare(b.name));
 // Topics the whole chapter misses most: [{ ia, right, n, people }], for topics with enough answers to mean something.
 export function weakest(people, least = 10) {
   const t = new Map(); for (const p of people) for (const [ia, right, n] of p.stats?.topics || []) if (n) { const x = t.get(ia) || { ia, right: 0, n: 0, people: 0 }; x.right += right; x.n += n; x.people++; t.set(ia, x); }
@@ -24,7 +26,7 @@ export function makeChapter(app) {
   function stats() {
     const st = app.stats(), tests = app.tests(), byId = new Map(app.scored().map(q => [q.id, q])), all = historyHere(app.sessions(), byId).filter(a => !a.blank), first = st.attempts.filter(a => a.firstForFamily);
     return { level: COMPETITION.level, answered: all.length, week: all.filter(a => a.at > Date.now() - WEEK).length, first: first.length, right: first.filter(a => a.correct).length, exams: tests.length, best: tests.length ? Math.max(...tests.map(t => t.pct)) : null,
-      roleplays: Object.values(S.meta).filter(m => m?.kind === 'roleplay').length, last: Math.max(0, ...all.map(a => a.at)), topics: st.rows.filter(r => r.firstN).map(r => [r.ia, r.firstK, r.firstN]) };
+      roleplays: Object.values(S.meta).filter(m => m?.kind === 'roleplay').length, daily: app.daily(), last: Math.max(0, ...all.map(a => a.at)), topics: st.rows.filter(r => r.firstN).map(r => [r.ia, r.firstK, r.firstN]) };
   }
   // Quiet, and at most every two minutes. Whatever is missed goes out next time.
   async function send(now) {
@@ -33,6 +35,22 @@ export function makeChapter(app) {
     try { await api('POST', '/chapter/stats', { stats: s }); sent = key; } catch (e) { /* offline */ }
   }
 
+  // The leaderboard under today's question, once it has been answered.
+  async function dailyBoard(slot) {
+    const say = html => { slot.innerHTML = `<h2>Chapter Leaderboard</h2>${html}`; };
+    if (S.me.guest) return say('<p class="muted"><a href="#signin">Sign in</a> and join a chapter to compare with friends.</p>');
+    try {
+      let d = mark(await api('GET', '/chapter'));
+      if (d.role !== 'member' && d.role !== 'advisor') return say('<p class="muted"><a href="#chapter">Join a chapter</a> to compare with friends.</p>');
+      if (d.onDaily) { await send(true); d = await api('GET', '/chapter'); }
+      if (!slot.isConnected) return;
+      const rows = todays(d.daily, localISO());
+      say(`${rows.length ? `<ul class="scores">${rows.map(r => `<li${r.you ? ' class="you"' : ''}><b>${esc(r.name)}${r.you ? ' (you)' : ''}</b><span>${r.daily.right ? 'Right' : 'Missed'}, ${many(r.daily.streak, 'day')} streak</span></li>`).join('')}</ul>` : '<p class="muted">Nobody on the board has answered yet today.</p>'}
+        ${d.role === 'member' ? `<label class="switch"><span><b>Show Me on It</b><small>Members see your username, whether you got it right and your daily streak</small></span><input type="checkbox" role="switch" id="ondaily" ${d.onDaily ? 'checked' : ''}></label>` : ''}`);
+      const box = slot.querySelector('#ondaily');
+      if (box) box.onchange = async () => { try { await api('POST', '/chapter/daily', { on: box.checked }); await dailyBoard(slot); } catch (e) { toast(e.message, true); } };
+    } catch (e) { say('<p class="muted">The leaderboard needs internet.</p>'); }
+  }
   async function view() {
     page('<p class="muted">Loading…</p>');
     try {
@@ -95,5 +113,5 @@ export function makeChapter(app) {
     if ($('#cleartask')) $('#cleartask').onclick = () => act('/chapter/task', { ia: '' }, 'Cleared.');
     $('#gone').onclick = () => { if (confirmInline($('#gone'), 'Click again to delete it for everyone')) act('/chapter/delete', {}, 'Chapter deleted.'); };
   }
-  return { view, send, open: c => { code = c; } };
+  return { view, send, dailyBoard, open: c => { code = c; } };
 }

@@ -1,7 +1,7 @@
 // The profile: who you are, your numbers, and how the app looks and behaves for you. Every choice is saved in settings,
 // so it follows you to each device. The account and data panels come after it.
 import { COMPETITION } from './model.js';
-import { streak } from './streak.js';
+import { streak, FREEZE_EVERY, FREEZE_HELD } from './streak.js';
 import { award, gallery } from './awards.js';
 import { flame, tier, bestStreak, activity } from './flair.js';
 import { ics, offer } from './reminder.js';
@@ -54,7 +54,7 @@ export function makeProfile({ S, $, esc, goal, editMeta, toast, sessions, learne
   }
   // The streak's flame, every achievement, the last weeks of study and the strongest topics.
   function showcase() {
-    const { goal, stats } = awards(), now = streak(sessions(), goal, new Date(), !!set().freeze).days, t = tier(now), best = Math.max(now, bestStreak(sessions(), goal));
+    const { goal, stats } = awards(), now = streak(sessions(), goal).days, t = tier(now), best = Math.max(now, bestStreak(sessions(), goal));
     const got = award(stats, set().earned), top = strengths();
     if (JSON.stringify(got) !== JSON.stringify(set().earned || {})) { set().earned = got; editMeta('settings', { earned: got }); }
     return `<div class="flamecard f-${t.key}">${flame(now, 'huge')}<div><p class="name">${now} day streak</p><p class="muted">${t.name}. Best: ${best}.</p>
@@ -66,7 +66,7 @@ export function makeProfile({ S, $, esc, goal, editMeta, toast, sessions, learne
   // The settings about studying sit on the Plan page.
   const studyHTML = () => `<section class="band" id="study"><div class="wrap narrow">
       <h2>Study Settings</h2>
-      ${onOff('freeze', 'Streak Freeze', 'One missed day a week keeps your streak', !!set().freeze)}
+      <p class="muted freezes"><b>Streak Freezes: ${streak(sessions(), awards().goal).freezes}</b> of ${FREEZE_HELD}. You earn one for every ${FREEZE_EVERY} questions answered, and a missed day uses one by itself.</p>
       ${onOff('later', 'Explanations at the End', 'Practice moves straight to the next question', !!set().later)}
       <p class="lbl">Questions in a New Set</p>${seg('setLen', [['', 'Last Used'], [10, 10], [20, 20], [50, 50]], 'Set length')}
       ${onOff('reminding', 'Daily Reminder', 'Get a nudge from your own calendar', !!set().reminding)}

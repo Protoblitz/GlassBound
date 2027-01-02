@@ -391,7 +391,7 @@ export function makeTests(app) {
       <p class="lead">${[`${pct}%`, mins ? `${many(mins, 'minute')}${s.limit ? ` of ${s.limit / 60000}` : ''}` : '', blank ? `${blank} left blank` : ''].filter(Boolean).join(', ')}</p>
       ${out ? `<p class="muted">${app.leftOut(out)}</p>` : ''}
       ${at >= 5000 ? `<p class="muted">The clock was stopped for ${at < 60000 ? many(Math.round(at / 1000), 'second') : at < 5400000 ? many(Math.round(at / 60000), 'minute') : at < 172800000 ? many(Math.round(at / 3600000), 'hour') : many(Math.round(at / 86400000), 'day')} while you were away from this test.</p>` : ''}
-      <p class="row">${missed.length ? '<button class="btn primary" id="fix">Practice What You Missed</button>' : ''}${early ? '<button class="btn" id="more">Keep Going</button>' : ''}<button class="btn" id="same">Retake</button><button class="btn" id="other">New Questions</button>${isSaved ? '' : '<button class="btn" id="save">Save Test</button>'}<button class="btn" id="share">Share Score</button><a class="btn" href="#mock-tests" id="home">Done</a></p>
+      <p class="row">${missed.length ? '<button class="btn primary" id="fix">Practice What You Missed</button>' : ''}${early ? '<button class="btn" id="more">Keep Going</button>' : ''}<button class="btn" id="same">Retake</button><button class="btn" id="other">New Questions</button>${isSaved ? '' : '<button class="btn" id="save">Save Test</button>'}<button class="btn" id="share">Share Score</button><a class="btn" href="#mock-tests" id="setdone">Done</a></p>
       ${weak && weak[1][0] < weak[1][1] ? `<div class="panel focus"><h2>Work on This Next</h2><p><b>${esc(weak[0])}</b>: you missed ${weak[1][1] - weak[1][0]} of ${weak[1][1]}.</p><p><button class="btn primary" id="drillweak">Drill ${esc(weak[0])}</button></p></div>` : ''}
       <h2>By Topic</h2>${bars(topics)}
       ${paceHTML(s)}
@@ -407,7 +407,7 @@ export function makeTests(app) {
     on('#other', () => again(s.recipe, s.label, s.testId, s.queue));
     on('#more', () => { s.endedAt = null; app.saveSession(s); resume(s.id); });
     on('#save', () => { const now = Date.now(), id = 'test_' + now.toString(36) + Math.random().toString(36).slice(2, 6); S.meta[id] = { id, kind: 'test', name: s.label, r: structuredClone(s.recipe), queue: [...s.queue], createdAt: now, updatedAt: now }; app.saveMeta(S.meta[id]); s.testId = id; app.saveSession(s); $('#save').remove(); toast('Saved to your tests.'); });
-    on('#home', () => { S.practice = null; });
+    on('#setdone', () => { S.practice = null; });
   }
 
   const long = ms => ms < 60000 ? many(Math.round(ms / 1000), 'second') : clock(ms);

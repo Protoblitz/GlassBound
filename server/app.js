@@ -96,6 +96,7 @@ const count = (v, max = 1e6) => Math.max(0, Math.min(max, Math.round(Number(v)) 
 const cleanStats = s => ({
   level: LEVELS.includes(s?.level) ? s.level : 'Association', answered: count(s?.answered), week: count(s?.week), first: count(s?.first), right: Math.min(count(s?.right), count(s?.first)),
   exams: count(s?.exams, 9999), best: s?.best == null ? null : count(s.best, 100), roleplays: count(s?.roleplays, 9999), last: count(s?.last, 1e14),
+  daily: /^\d{4}-\d\d-\d\d$/.test(s?.daily?.day) ? { day: s.daily.day, right: s.daily.right === true, streak: count(s.daily.streak, 9999) } : null,
   topics: (Array.isArray(s?.topics) ? s.topics : []).slice(0, 30).filter(t => Array.isArray(t) && typeof t[0] === 'string').map(t => [t[0].slice(0, 60).toWellFormed(), Math.min(count(t[1]), count(t[2])), count(t[2])]),
 });
 const words = (v, max) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, max).toWellFormed();
@@ -106,17 +107,23 @@ async function weekBoard(chapter, me) {
     where x.chapter = $1 and x.ok and x.board and m.active order by 3 desc, 2 limit 50`, [chapter]);
   return rows.map(r => ({ name: r.name, week: r.week, you: r.email === me.email }));
 }
+// Today's question, only for those who said yes to this board. The reader's own page picks out which day is today.
+async function dailyBoard(chapter, me) {
+  const { rows } = await query(`select x.email, coalesce(m.username, x.name) as name, x.stats->'daily' as daily from chapter_members x join members m using (email)
+    where x.chapter = $1 and x.ok and x.daily_board and m.active order by 2 limit 250`, [chapter]);
+  return rows.map(r => ({ name: r.name, daily: r.daily, you: r.email === me.email }));
+}
 const owned = async me => (await query('select * from chapters where email = $1', [me.email])).rows[0];
 const mustOwn = async me => { const c = await owned(me); if (!c) throw new Http(404, 'You don\'t have a chapter.'); return c; };
 async function chapterOf(me) {
   const c = await owned(me);
   if (c) {
     const { rows } = await query('select x.id, x.name, x.ok, x.stats, x.at from chapter_members x join members m using (email) where x.chapter = $1 and m.active order by lower(x.name), x.id', [c.id]);
-    return { role: 'advisor', task: c.task, board: await weekBoard(c.id, me), name: c.name, advisor: c.advisor, code: c.code, people: rows.filter(r => r.ok).map(r => ({ id: r.id, name: r.name, stats: r.stats })), waiting: rows.filter(r => !r.ok).map(r => ({ id: r.id, name: r.name, at: r.at })) };
+    return { role: 'advisor', task: c.task, board: await weekBoard(c.id, me), daily: await dailyBoard(c.id, me), name: c.name, advisor: c.advisor, code: c.code, people: rows.filter(r => r.ok).map(r => ({ id: r.id, name: r.name, stats: r.stats })), waiting: rows.filter(r => !r.ok).map(r => ({ id: r.id, name: r.name, at: r.at })) };
   }
-  const { rows: [x] } = await query(`select x.ok, x.board, c.id as chapter, c.task, x.name as mine, c.name, c.advisor, (select count(*)::int from chapter_members y where y.chapter = c.id and y.ok) as size,
+  const { rows: [x] } = await query(`select x.ok, x.board, x.daily_board, c.id as chapter, c.task, x.name as mine, c.name, c.advisor, (select count(*)::int from chapter_members y where y.chapter = c.id and y.ok) as size,
     (select coalesce(sum((y.stats->>'week')::int), 0)::int from chapter_members y where y.chapter = c.id and y.ok) as week from chapter_members x join chapters c on c.id = x.chapter where x.email = $1`, [me.email]);
-  return x ? { role: x.ok ? 'member' : 'waiting', name: x.name, advisor: x.advisor, mine: x.mine, ...(x.ok && { size: x.size, week: x.week, task: x.task, onBoard: x.board, board: await weekBoard(x.chapter, me) }) } : { role: null };
+  return x ? { role: x.ok ? 'member' : 'waiting', name: x.name, advisor: x.advisor, mine: x.mine, ...(x.ok && { size: x.size, week: x.week, task: x.task, onBoard: x.board, board: await weekBoard(x.chapter, me), onDaily: x.daily_board, daily: await dailyBoard(x.chapter, me) }) } : { role: null };
 }
 
 // ---- AI for roleplays. It costs money, so each person and the whole site have a daily limit. ----
@@ -197,6 +204,7 @@ const routes = {
 
   'POST /chapter/board': { async run({ me, body }) { await query('update chapter_members set board = $2 where email = $1 and ok', [me.email, body.on === true]); return chapterOf(me); } },
   // One assignment at a time: so many questions on a topic by a day. An empty topic clears it.
+  'POST /chapter/daily': { async run({ me, body }) { await query('update chapter_members set daily_board = $2 where email = $1 and ok', [me.email, body.on === true]); return chapterOf(me); } },
   'POST /chapter/task': { async run({ me, body }) {
     const c = await mustOwn(me), ia = words(body.ia, 60), due = /^\d{4}-\d\d-\d\d$/.test(body.due) ? body.due : '';
     if (ia && !due) throw new Http(400, 'Pick a day.');

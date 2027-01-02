@@ -21,7 +21,7 @@ export function dailyStreak(log = {}, now = new Date()) {
 export const answeredToday = (log = {}, now = new Date()) => !!log[localISO(now)];
 export const addAnswer = (log = {}, day, q, c) => Object.fromEntries(Object.entries({ ...log, [day]: { q, c } }).sort().slice(-KEEP));
 
-export function makeDaily({ main, esc, many, flame, tier, questions, log, save }) {
+export function makeDaily({ main, esc, many, flame, tier, questions, log, save, more, board }) {
   function view() {
     const day = localISO(), done = log()?.[day];
     const q = (done && questions().find(x => x.fp === done.q)) || questionFor(questions(), day);
@@ -33,8 +33,10 @@ export function makeDaily({ main, esc, many, flame, tier, questions, log, save }
         const right = done && c.key === q.answer, wrong = done && c.key === done.c && !right;
         return `<button type="button" class="choice${right ? ' right' : ''}${wrong ? ' wrong' : ''}" data-k="${esc(c.key)}" ${done ? 'disabled' : ''}><span class="let">${'ABCDE'[i]}</span><span>${esc(c.text)}${right ? '<small>Correct answer</small>' : wrong ? '<small>Your answer</small>' : ''}</span></button>`;
       }).join('')}</div>
-      ${done ? `<div role="status"><p><b>${done.c === q.answer ? 'Correct.' : 'Not this time.'}</b> ${q.explanation ? esc(q.explanation) : ''}</p><p class="muted">Come back tomorrow for the next one.</p></div>` : ''}`}
+      ${done ? `<div role="status"><p><b>${done.c === q.answer ? 'Correct.' : 'Not this time.'}</b> ${q.explanation ? esc(q.explanation) : ''}</p><p class="muted">Come back tomorrow for the next one.</p><p><button type="button" class="btn primary" id="dailymore">Practice 20 More</button></p></div><div id="dboard"></div>` : ''}`}
     </div></section>`;
+    const slot = main.querySelector('#dboard'); if (slot) board(slot);
+    const next = main.querySelector('#dailymore'); if (next) next.onclick = more;
     main.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (log()?.[day]) return; save(addAnswer(log(), day, q.fp, b.dataset.k)); view(); });
   }
   return { view };

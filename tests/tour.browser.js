@@ -105,6 +105,25 @@ console.log('ok  setup, site tour and first question fit on screen, once, and ca
 }
 console.log('ok  first run: nothing leaves it, and the sample question must be solved');
 
+// "Start the 20 Questions" goes straight in as a guest: walkthrough, then 20 ICDC questions.
+{
+  const c = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.stack));
+  await p.goto(U); await p.click('a:has-text("Start the 20 Questions")');
+  await p.waitForSelector('#tour #tname'); await p.click('#tour .next');
+  await walk(p, 'start20', 'q'); await solve(p); await walk(p, 'start20', 'a'); await p.click('#next');
+  await p.reload(); await p.waitForSelector('#tour #tname'); await p.click('#tour .next'); // a reload keeps the promise of 20
+  await walk(p, 'start20', 'q'); await solve(p); await walk(p, 'start20', 'a'); await p.click('#next');
+  await walk(p, 'start20', 's');
+  await p.waitForSelector('.study:not(.sampleq) .choice');
+  assert.match(await p.innerText('.qhead'), /Question 1 of 20/);
+  assert.match(await p.innerText('.mix'), /20 ICDC questions/);
+  assert.equal(await p.evaluate(() => localStorage.getItem('study-start')), null);
+  await p.reload(); await p.waitForSelector('body.in'); await p.waitForTimeout(500);
+  assert.equal(await p.$('#tour'), null);
+  await c.close();
+}
+console.log('ok  Start the 20 Questions: walkthrough, then 20 ICDC questions');
+
 // A new account also picks a username, and a taken one keeps the card open.
 for (const [who, user, taken] of [['first', 'onboard_one', false], ['second', 'onboard_one', true]]) {
   const c = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.stack));

@@ -61,6 +61,6 @@ await p.click('#quit'); await p.waitForSelector('#stop'); assert.match(await p.i
 await p.reload(); await p.waitForSelector('#stop'); await p.goto(U + '#practice'); await p.waitForSelector('#mixer [data-resume]'); await shot('waiting');
 await p.click('#mixer #go'); await p.waitForSelector('.stem'); await ans('A', 'sure'); await p.click('#quit'); await p.waitForSelector('#stop'); await saved(); assert.equal((await doneSoFar()).length, 2);
 await p.goto(U + '#practice'); await p.waitForSelector('#mixer [data-resume]'); assert.equal(await p.locator('#mixer [data-resume]').count(), 2); await p.locator('#mixer [data-resume]').nth(1).click(); await p.waitForSelector('.stem'); assert.equal(await stem(), on);
-if (!await p.isVisible('#done')) await p.click('#count'); await p.click('#done'); await p.waitForSelector('#home'); assert.match(await p.innerText('h1'), /right/); await p.click('#home'); console.log('ok  left a set, did another, came back to the same question, ended it');
+if (!await p.isVisible('#done')) await p.click('#count'); await p.click('#done'); await p.waitForSelector('#setdone'); assert.match(await p.innerText('h1'), /right/); await p.click('#setdone'); console.log('ok  left a set, did another, came back to the same question, ended it');
 await p.goto(U + '#bank'); await p.waitForSelector('[data-stand=mastered]'); await shot('questions');
 assert.deepEqual(errors, []); console.log('All good'); await b.close();
