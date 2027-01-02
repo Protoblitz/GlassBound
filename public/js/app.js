@@ -31,6 +31,7 @@ import { startTour, HOME_STOPS, QUESTION_STOPS, ANSWER_STOPS } from './tour.js';
 import { EVENTS } from './events.js';
 import { openReport, REPORT_BTN, FEEDBACK, bindFeedback } from './report.js';
 import { makeDaily, dailyStreak, answeredToday } from './daily.js';
+import { shareScore } from './scorecard.js';
 import { makeSkills } from './skills.js';
 import { joinCode, makeChapter } from './chapter.js';
 import { makeRoleplay } from './roleplay.js';
@@ -1011,6 +1012,9 @@ function viewSummary(s) {
   const times = s.items.map(i => i.ms).filter(Boolean).sort((a, b) => a - b), each = Math.round((times[times.length >> 1] || 0) / 1000);
   const again = !early && !s.label && poolFor(questions(), sessions(), { ...mixOf(s), ratings: RATINGS }).length;
   const missed = s.items.filter(i => !i.retry && !i.correct).map(i => S.questions.get(i.qid)).filter(Boolean);
+  // The topic that cost the most in this set, worth ten more. One miss in a short set isn't a pattern.
+  const weak = [...byIA].filter(([k, [c, n]]) => k !== 'No topic' && n - c > 1).sort((a, b) => (b[1][1] - b[1][0]) - (a[1][1] - a[1][0]) || a[1][0] / a[1][1] - b[1][0] / b[1][1])[0];
+  const best = [...byIA].filter(([k, [c]]) => k !== 'No topic' && c).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1])[0]?.[0] || '';
   const { p } = note(), t = p.today;
   const go = t?.left && !(early && unanswered), first = go ? '' : ' primary'; // with more to do today, that is the next step
   main.innerHTML = `
@@ -1019,9 +1023,12 @@ function viewSummary(s) {
     ${sc.out ? `<p class="muted">${leftOut(sc.out)}</p>` : ''}
     ${early && !s.endless && unanswered ? `<p class="muted">You ended early, so ${many(unanswered, 'question')} went unanswered.</p>` : ''}
     ${later.size ? `<p class="muted">${later.size} you missed came back later in the set, and you got ${later.size === 1 ? (fixed ? 'it' : "it wrong again") : `${fixed} of them`}${later.size === 1 && !fixed ? '' : ' right'}. The score counts first tries.</p>` : ''}
-    ${times.length > 4 ? `<p class="muted">You usually took about ${many(each, 'second')} a question.</p>` : ''}
+    ${times.length > 4 && each > 1 ? `<p class="muted">You usually took about ${many(each, 'second')} a question.</p>` : ''}
     ${t?.goal ? `<p class="lead">${t.left ? `Today: ${t.done} of ${t.goal}` : `Today's ${t.goal} are done.`}</p>` : ''}
     <p class="row">${go ? '<button class="btn primary" id="nextset">Keep Going</button>' : ''}${missed.length ? `<button class="btn${first}" data-start="missed" data-n="20">Retry Missed Questions</button>` : ''}${early ? `<button class="btn${missed.length ? '' : first}" id="more">${go ? 'Reopen this set' : 'Keep Going'}</button>` : ''}${again ? `<button class="btn${missed.length ? '' : first}" id="again">Same Mix Again</button>` : ''}<button class="btn" id="new">New Mix</button><a class="btn ${missed.length || early || again || go ? '' : 'primary'}" href="#home" id="home">Done</a></p>
+    ${sc.answered >= 5 ? '<p><button class="link" id="share">Share Score</button></p>' : ''}
+    ${weak ? `<div class="panel focus"><h2>Work on This Next</h2><p><b>${esc(weak[0])}</b>: you missed ${weak[1][1] - weak[1][0]} of ${weak[1][1]}.</p><p><button class="btn" id="drillweak">Drill ${esc(weak[0])}</button></p></div>` : ''}
+    ${answeredToday(S.meta.settings.daily) ? '' : '<p>Today\'s ICDC question is waiting. <a href="#daily" id="todaily">Answer it</a></p>'}
     ${guessed ? `<p class="muted">You guessed ${guessed} of the ones you got right, so ${guessed === 1 ? 'it comes' : 'they come'} back sooner.</p>` : ''}
     ${sureWrong ? `<p class="muted">You were sure about ${sureWrong} you missed. ${sureWrong === 1 ? 'It comes' : 'They come'} first in your next review.</p>` : ''}
     ${missed.length ? `<h2>What You Missed</h2><ul class="missed">${missed.map(q => `<li>${esc(q.stem)}<br><span class="muted small">Answer: ${esc((q.choices.find(c => c.key === q.answer) || {}).text)}${q.answerStatus === 'claude' ? ' (unofficial answer)' : ''}</span>${q.explanation ? `<details><summary>Why</summary><p>${esc(q.explanation)}</p></details>` : ''}</li>`).join('')}</ul>` : ''}
@@ -1030,6 +1037,9 @@ function viewSummary(s) {
   </div></section>`;
   if (go) $('#nextset').onclick = startToday;
   $('#home').onclick = () => { S.practice = null; };
+  if ($('#drillweak')) $('#drillweak').onclick = () => startSession({ mode: 'adaptive', n: 10, ia: [weak[0]] });
+  if ($('#share')) $('#share').onclick = () => shareScore({ right: sc.correct, of: sc.answered, name: s.label || 'Practice Set', best, site: location.host }, toast);
+  if ($('#todaily')) $('#todaily').onclick = () => { S.practice = null; };
   $('#new').onclick = () => { viewPracticeSetup(); scrollTo(0, 0); };
   if (again) $('#again').onclick = () => startSession({ ...mixOf(s), n: s.endless ? 0 : s.n });
   // Ended by accident, or have more time after all: pick the same set back up.

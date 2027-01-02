@@ -25,6 +25,16 @@ for (const [w, h] of [[1280, 800], [390, 700]]) {
   if (OUT) await file.saveAs(`${OUT}/card.png`);
   await p.click('#drillweak'); await p.waitForSelector('#howsure');
   assert.ok(topic, `${w}`);
+  // A practice set ends with the same help, and a way to today's question.
+  await p.goto(U + '#practice'); await p.reload(); await p.waitForSelector('.choice');
+  if (await p.$('#howsure')) for (let i = 0; i < 12; i++) { await p.click('.choice'); await p.click('[data-sure=sure]'); if (i < 11) await p.click('#next'); }
+  if (w < 1000) await p.click('.qhead .count');
+  await p.click('#done'); await p.waitForSelector('#share');
+  assert.ok(await p.$('#todaily'), `${w}: daily link`); assert.match(await p.innerText('.focus'), /you missed \d+ of \d+/);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}: summary scrolls sideways`);
+  const [again] = await Promise.all([p.waitForEvent('download'), p.click('#share')]); assert.equal(again.suggestedFilename(), 'getglass-score.png');
+  if (OUT) await p.screenshot({ path: `${OUT}/summary-${w}.png`, fullPage: true });
+  await p.click('#todaily'); await p.waitForSelector('.daily .choice');
   await c.close();
   console.log(`ok  ${w}px: next topic, its drill, and the score card`);
 }
