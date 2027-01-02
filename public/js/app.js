@@ -606,8 +606,8 @@ function viewToday() {
     main.innerHTML = `<section class="band today"><div class="wrap dash"><div class="now">${glass(0)}
       <h1>Try a Practice Set</h1>
       <p class="lead">Connect to the internet to load the full question bank.</p>
-      <button class="btn primary" id="sample">Try 20 Sample Questions</button></div></div></section>`;
-    if ($('#sample')) $('#sample').onclick = () => trySamples(20);
+      <button class="btn primary" id="trysample">Try 20 Sample Questions</button></div></div></section>`;
+    if ($('#trysample')) $('#trysample').onclick = () => trySamples(20);
     return;
   }
   const { p } = note(), h = planStats(p), t = p.today, days = COMPETITION.noDate ? h.daysLeft = 0 : h.daysLeft, share = h.total ? h.learned / h.total : 0;
@@ -706,7 +706,7 @@ function bindCards() {
   if ($('#quick')) $('#quick').onclick = () => startSession({ mode: 'adaptive', n: quickSize(sessions()) });
 }
 async function trySamples(n) {
-  if ($('#sample')) $('#sample').disabled = true;
+  if ($('#trysample')) $('#trysample').disabled = true;
   const { OWN, SAMPLES, SAMPLE_NAME } = await import('./samples.js');
   const records = OWN.slice(0, SAMPLES).map((q, i) => ({ ...q, number: i + 1 }));
   const id = [...S.sources.values()].find(s => s.origin === 'demo' && s.name === SAMPLE_NAME)?.id || 'src_samples';
@@ -1025,7 +1025,7 @@ function viewSummary(s) {
     ${later.size ? `<p class="muted">${later.size} you missed came back later in the set, and you got ${later.size === 1 ? (fixed ? 'it right' : 'it wrong again') : fixed ? `${fixed} of them right` : 'none of them right yet'}. The score counts first tries.</p>` : ''}
     ${times.length > 4 && each > 1 ? `<p class="muted">You usually took about ${many(each, 'second')} a question.</p>` : ''}
     ${t?.goal ? `<p class="lead">${t.left ? `Today: ${t.done} of ${t.goal}` : `Today's ${t.goal} are done.`}</p>` : ''}
-    <p class="row">${go ? '<button class="btn primary" id="nextset">Keep Going</button>' : ''}${missed.length ? `<button class="btn${first}" data-start="missed" data-n="20">Retry Missed Questions</button>` : ''}${early ? `<button class="btn${missed.length ? '' : first}" id="more">${go ? 'Reopen this set' : 'Keep Going'}</button>` : ''}${again ? `<button class="btn${missed.length ? '' : first}" id="again">Same Mix Again</button>` : ''}<button class="btn" id="new">New Mix</button><a class="btn ${missed.length || early || again || go ? '' : 'primary'}" href="#home" id="home">Done</a></p>
+    <p class="row">${go ? '<button class="btn primary" id="nextset">Keep Going</button>' : ''}${missed.length ? `<button class="btn${first}" data-start="missed" data-n="20">Retry Missed Questions</button>` : ''}${early ? `<button class="btn${missed.length ? '' : first}" id="more">${go ? 'Reopen this set' : 'Keep Going'}</button>` : ''}${again ? `<button class="btn${missed.length ? '' : first}" id="again">Same Mix Again</button>` : ''}<button class="btn" id="new">New Mix</button><a class="btn ${missed.length || early || again || go ? '' : 'primary'}" href="#home" id="setdone">Done</a></p>
     ${sc.answered >= 5 ? '<p><button class="link" id="share">Share Score</button></p>' : ''}
     ${weak ? `<div class="panel focus"><h2>Work on This Next</h2><p><b>${esc(weak[0])}</b>: you missed ${weak[1][1] - weak[1][0]} of ${weak[1][1]}.</p><p><button class="btn" id="drillweak">Drill ${esc(weak[0])}</button></p></div>` : ''}
     ${answeredToday(S.meta.settings.daily) ? '' : '<p>Today\'s ICDC question is waiting. <a href="#daily" id="todaily">Answer it</a></p>'}
@@ -1036,7 +1036,7 @@ function viewSummary(s) {
     ${S.me.guest ? GUESTS.keep() : ''}
   </div></section>`;
   if (go) $('#nextset').onclick = startToday;
-  $('#home').onclick = () => { S.practice = null; };
+  $('#setdone').onclick = () => { S.practice = null; };
   if ($('#drillweak')) $('#drillweak').onclick = () => startSession({ mode: 'adaptive', n: 10, ia: [weak[0]] });
   if ($('#share')) $('#share').onclick = () => shareScore({ right: sc.correct, of: sc.answered, name: s.label || 'Practice Set', best, site: location.host }, toast);
   if ($('#todaily')) $('#todaily').onclick = () => { S.practice = null; };
